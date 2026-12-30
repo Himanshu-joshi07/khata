@@ -57,7 +57,10 @@ button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
 .month button:hover{background:var(--cloth-deep)}
 .month button:disabled{opacity:.35;cursor:default;background:none}
 .figures{display:grid;grid-template-columns:repeat(2,minmax(0,auto));justify-content:start;gap:18px clamp(24px,7vw,72px)}
-.fig p{color:var(--on-cloth-2)}
+.fig{display:block;border-radius:4px}
+.fig .s{display:block;color:var(--on-cloth-2)}
+.fig .s svg{vertical-align:-3px;margin-left:6px}
+.fig:hover .s:first-child{color:#fff;text-decoration:underline;text-underline-offset:4px}
 .fig strong{display:block;font-size:clamp(1.75rem,8vw,3rem);line-height:1.05;font-weight:700;font-stretch:88%;margin:2px 0 4px;color:#fff}
 .saved{margin-top:26px}
 .saved-line{display:flex;justify-content:space-between;gap:4px 20px;flex-wrap:wrap;align-items:baseline}
@@ -151,7 +154,14 @@ input[type=date]{min-width:0;-webkit-appearance:none;appearance:none}
 label.f>span,fieldset legend{font-weight:600}
 label.f small{color:var(--ink-2);font-weight:400}
 input:not([type=radio]):not([type=checkbox]):not([type=file]),select{width:100%;min-height:46px;padding:9px 12px;border:1.5px solid var(--rule);border-radius:4px;background:var(--page);font-size:17px}
+input[data-sug]:not([type=radio]):not([type=checkbox]):not([type=file]){padding-right:38px;background:var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237b828c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.500 5 7 9.500 11.500 5'/%3E%3C/svg%3E") no-repeat right 13px center}
 input:hover,select:hover{border-color:var(--ink-2)}
+.sug{position:fixed;z-index:20;overflow:auto;overscroll-behavior:contain;background:var(--page);color:var(--ink);border:1.5px solid var(--ink-2);border-radius:4px}
+.sug li{padding:9px 12px;min-height:44px;cursor:pointer;border-top:1px solid var(--rule);line-height:1.25}
+.sug li:first-child{border-top:0}
+.sug li small{display:block;color:var(--ink-2);font-size:.88rem}
+.sug li:hover,.sug li[aria-selected=true]{background:var(--page-2)}
+.sug li[aria-selected=true]{box-shadow:inset 4px 0 var(--leaf)}
 input[aria-invalid=true]{border-color:var(--haldi);background:var(--haldi-2)}
 dialog{border:0;padding:0;border-radius:4px;background:var(--page);color:var(--ink);width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:rgb(24 12 15/.55)}
@@ -380,8 +390,8 @@ function coverView(){
   <div class="cover-top"><h1><button data-act="rename" data-k="title" title="Change the name">${esc(S.title)}</button></h1><nav class="tabs" aria-label="Pages">${tabBtns('d')}</nav></div>
   <div class="month"><button data-act="month" data-n="-1" data-k="prev" aria-label="Previous month"${view<=S.start?' disabled':''}>${I.prev}</button><b aria-live="polite">${ymLong(view)}</b><button data-act="month" data-n="1" data-k="next" aria-label="Next month">${I.next}</button></div>
   <div class="figures">
-    <div class="fig"><p>Salary for ${mName(view)}</p><strong>${money(amt)}</strong><p>${!sal.length?'Not in your plan yet':got?'Received':'Expected on '+dayIn(view,sal[0].day)+' '+mName(view)}</p></div>
-    <div class="fig"><p>In your banks now</p><strong>${money(total)}</strong><p>${left.length?left.length+' thing'+(left.length>1?'s':'')+' left to tick this month':'Everything is ticked this month'}</p></div>
+    <button class="fig" data-act="salary" data-k="salary" title="Change the salary"><span class="s">Salary for ${mName(view)}${I.pen}</span><strong>${money(amt)}</strong><span class="s">${!sal.length?'Not in your plan yet':got?'Received':'Expected on '+dayIn(view,sal[0].day)+' '+mName(view)}</span></button>
+    <button class="fig" data-act="balances" data-k="balances" title="Update your bank balances"><span class="s">In your banks now${I.pen}</span><strong>${money(total)}</strong><span class="s">${left.length?left.length+' thing'+(left.length>1?'s':'')+' left to tick this month':'Everything is ticked this month'}</span></button>
   </div>
   <div class="saved"><div class="saved-line"><b>Saved ${money(now.saved)}</b>${target>0?`<span>Goal ${money(target)}</span>`:'<span>Add a savings goal to see your progress</span>'}</div>
     <div class="stitch" role="progressbar" aria-label="Saved so far" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}">
@@ -477,10 +487,83 @@ function backupView(){
   <section class="page sheet"><h2>Start again</h2><p>Clears this khata and opens the first page. A copy is kept above in case you change your mind.</p><div class="acts"><button class="btn" data-act="reset">Clear and start again</button></div></section></div>`;
 }
 
+/* ---------- suggestions ---------- */
+/* Each entry is a name, or "name|full name or hint". Typing something else always works too. */
+const list=s=>s.trim().split(/\s*[\n;]\s*/).map(x=>x.split('|'));
+const SUG={
+  bank:list(`SBI|State Bank of India; HDFC|HDFC Bank; ICICI|ICICI Bank; Axis|Axis Bank; Kotak|Kotak Mahindra Bank; PNB|Punjab National Bank; Bank of Baroda|BOB; Canara Bank; Union Bank|Union Bank of India; IndusInd|IndusInd Bank; IDFC FIRST|IDFC FIRST Bank; YES Bank; Federal Bank; IDBI|IDBI Bank; AU Bank|AU Small Finance Bank
+Cash|Money at home or in your wallet; Post Office|Post office savings account; India Post Payments Bank|IPPB; Airtel Payments Bank; Jio Payments Bank; Fino Payments Bank; NSDL Payments Bank
+Bank of India|BOI; Bank of Maharashtra; Central Bank of India; Indian Bank; Indian Overseas Bank|IOB; Punjab & Sind Bank; UCO Bank
+Bandhan Bank; City Union Bank|CUB; CSB Bank|Catholic Syrian Bank; DBS|DBS Bank India; DCB Bank; Dhanlaxmi Bank; HSBC; Jammu & Kashmir Bank|J&K Bank; Karnataka Bank; Karur Vysya Bank|KVB; Nainital Bank; RBL Bank; South Indian Bank; Standard Chartered; Tamilnad Mercantile Bank|TMB
+Capital Small Finance Bank; Equitas Small Finance Bank; ESAF Small Finance Bank; Jana Small Finance Bank; Shivalik Small Finance Bank; slice|slice Small Finance Bank; Suryoday Small Finance Bank; Ujjivan Small Finance Bank; Unity Small Finance Bank; Utkarsh Small Finance Bank
+Andhra Pradesh Grameena Bank; Arunachal Pradesh Rural Bank; Assam Gramin Vikash Bank; Bihar Gramin Bank; Chhattisgarh Gramin Bank; Gujarat Gramin Bank; Haryana Gramin Bank|Sarva Haryana Gramin Bank; Himachal Pradesh Gramin Bank; Jammu and Kashmir Grameen Bank; Jharkhand Gramin Bank; Karnataka Grameena Bank; Kerala Grameena Bank; Madhya Pradesh Gramin Bank; Maharashtra Gramin Bank; Manipur Rural Bank; Meghalaya Rural Bank; Mizoram Rural Bank; Nagaland Rural Bank; Odisha Grameen Bank; Puducherry Grama Bank; Punjab Gramin Bank; Rajasthan Gramin Bank; Tamil Nadu Grama Bank; Telangana Grameena Bank; Tripura Gramin Bank; Uttar Pradesh Gramin Bank; Uttarakhand Gramin Bank; West Bengal Gramin Bank
+Abhyudaya Co-operative Bank; Bharat Co-operative Bank; Cosmos Bank; Kalupur Commercial Co-operative Bank; Saraswat Bank; SVC Bank; TJSB Bank`),
+  note:list(`Salary comes here; UPI and daily spending; Savings; Rent and bills; EMIs and SIPs; Food and groceries; Emergency money; Trips and festivals; Paying off debts; Joint account with family; Business`),
+  in:list(`Salary; Bonus; Incentive; Arrears; Freelance work; Business income; Rent received; Interest; Dividend; RD matures; FD matures; Tax refund; PF withdrawal; Reimbursement; Money returned to me; Money from family; Gift; Pension; Scholarship`),
+  pay:list(`Rent; Home loan EMI; Car loan EMI; Bike loan EMI; Personal loan EMI; Education loan EMI; Phone or laptop EMI; Credit card bill
+Electricity; Water bill; Gas cylinder; Mobile recharge; Wi-Fi; DTH and TV; Society maintenance
+Cook; House help; Milk; Newspaper; Laundry; Driver; Car wash
+Money to parents; Family help; School fees; College fees; Tuition; Money to a friend; Contractor (thekedar)
+SIP; Index fund SIP; Flexi cap SIP; Gold SIP; Silver SIP; ELSS SIP; RD; FD; PPF; NPS; Sukanya Samriddhi; Chit fund or committee
+Health insurance; Life insurance; Term insurance; Car insurance; Bike insurance; Gym; Netflix; Prime; Hotstar; Spotify; House tax; Income tax; Donation`),
+  limit:list(`Food; Daily spending; Food and daily spending; Groceries; Eating out; Petrol; Cab, auto and metro; Shopping; Medicines; Entertainment; Children; Pets; Pocket money; Household things`),
+  goal:list(`Emergency fund; SIP investments; RD; FD; PPF; Next home trip; Holiday; Insurance and festivals; Wedding; House down payment; Home renovation; House construction; Car; Bike; Phone or laptop; Gold; Children's education; Retirement; Personal loan; Credit card due; Money I owe family; Money I owe a friend`),
+  spent:list(`Groceries; Vegetables and fruit; Milk; Swiggy; Zomato; Blinkit; Zepto; Eating out; Tea and snacks; Auto; Cab; Metro; Bus; Train ticket; Flight ticket; Petrol; Parking and toll; Medicines; Doctor; Mobile recharge; Electricity; Clothes; Amazon; Flipkart; Haircut; Movie; Gift; Puja and festival; Stationery; House repair; Cash withdrawn; This week's total`),
+  title:list(`My khata; Home khata; Family khata; Salary khata; Our khata`)
+};
+const sug=t=>`data-sug="${t}" role="combobox" aria-autocomplete="list" aria-expanded="false"`;
+/* What can be picked in a field. Names this person already used come first. */
+function sugFor(t,el){
+  if(t==='item')t=el.form.elements.kind.value;
+  if(t==='move')return S.banks.map(b=>['Move to '+b.name]);
+  let own=[];
+  if(S&&t==='spent')own=S.entries.filter(e=>!e.plan).map(e=>e.name).reverse();
+  else if(S&&KINDS[t]&&t!=='keep')own=S.plan.filter(p=>p.kind===t).map(p=>p.name);
+  else if(S&&t==='keep')own=S.goals.map(g=>g.name);
+  const seen=new Set();
+  return[...own.map(x=>[x]),...(t==='keep'?SUG.goal:t==='exp'?[...SUG.pay,...SUG.limit]:SUG[t]||[])].filter(([x])=>{const k=x.toLowerCase();return!seen.has(k)&&seen.add(k)});
+}
+let sugEl=null,sugIn=null,sugAt=-1;
+function sugHide(){if(sugIn){sugIn.setAttribute('aria-expanded','false');sugIn.removeAttribute('aria-controls');sugIn.removeAttribute('aria-activedescendant')}sugEl?.remove();sugEl=sugIn=null;sugAt=-1}
+function sugPlace(){
+  if(!sugEl)return;
+  const b=sugIn.getBoundingClientRect(),v=window.visualViewport,top=v?v.offsetTop:0,end=top+(v?v.height:innerHeight),below=end-b.bottom-10,above=b.top-top-10,up=below<180&&above>below;
+  if(b.bottom<top||b.top>end)return sugHide();
+  sugEl.style.cssText=`left:${b.left}px;width:${b.width}px;max-height:${Math.max(96,Math.min(300,up?above:below))}px;`;
+  sugEl.style.top=(up?b.top-4-sugEl.offsetHeight:b.bottom+4)+'px';
+}
+function sugShow(el,all){
+  const q=all?'':el.value.trim().toLowerCase(),rank=([a,b=''])=>{const x=a.toLowerCase(),y=b.toLowerCase();return x.startsWith(q)?0:y.startsWith(q)?1:(' '+x+' '+y).includes(' '+q)?2:(x+' '+y).includes(q)?3:9};
+  const o=sugFor(el.dataset.sug,el).map((x,i)=>[x,q?rank(x):0,i]).filter(x=>x[1]<9).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]);
+  sugHide();if(!o.length)return;
+  sugIn=el;sugEl=document.createElement('ul');sugEl.className='sug';sugEl.id='sug';sugEl.setAttribute('role','listbox');sugEl.setAttribute('aria-label','Suggestions');
+  sugEl.innerHTML=o.map(([a,b],i)=>`<li role="option" id="sug-${i}" aria-selected="false" data-v="${esc(a)}">${esc(a)}${b?`<small>${esc(b)}</small>`:''}</li>`).join('');
+  sugEl.onmousedown=e=>e.preventDefault();
+  sugEl.onclick=e=>{const l=e.target.closest('li');l&&sugPick(l)};
+  (el.closest('dialog')||document.body).append(sugEl);
+  el.setAttribute('aria-expanded','true');el.setAttribute('aria-controls','sug');sugPlace();
+}
+function sugPick(li){const el=sugIn;el.value=li.dataset.v;el.dispatchEvent(new Event('input',{bubbles:true}));sugHide()}
+function sugMove(n){
+  const l=[...sugEl.children];l[sugAt]?.setAttribute('aria-selected','false');
+  sugAt=sugAt<0&&n<0?l.length-1:(sugAt+n+l.length)%l.length;l[sugAt].setAttribute('aria-selected','true');l[sugAt].scrollIntoView({block:'nearest'});sugIn.setAttribute('aria-activedescendant',l[sugAt].id);
+}
+document.addEventListener('click',e=>{if(e.target.matches?.('input[data-sug]')&&sugIn!==e.target)sugShow(e.target,true)});
+document.addEventListener('input',e=>{if(e.target.matches?.('input[data-sug]'))sugShow(e.target)});
+document.addEventListener('focusout',e=>{if(e.target===sugIn)sugHide()});
+document.addEventListener('keydown',e=>{
+  const el=e.target;if(!el.matches?.('input[data-sug]')||e.isComposing)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(sugIn!==el)sugShow(el,true);if(sugEl)sugMove(e.key==='ArrowDown'?1:-1)}
+  else if(sugIn===el&&e.key==='Enter'&&sugAt>=0){e.preventDefault();sugPick(sugEl.children[sugAt])}
+  else if(sugIn===el&&e.key==='Escape'){e.preventDefault();e.stopPropagation();sugHide()}
+});
+document.addEventListener('scroll',e=>{if(sugEl&&e.target!==sugEl)sugPlace()},true);
+addEventListener('resize',sugPlace);window.visualViewport?.addEventListener('resize',sugPlace);
+
 /* ---------- dialogs ---------- */
 const dlg=()=>$('#dlg');
 function open(html,onSubmit,init){
-  const d=dlg();d.innerHTML=`<form method="dialog" novalidate>${html}</form>`;
+  const d=dlg();sugHide();d.innerHTML=`<form method="dialog" novalidate>${html}</form>`;
   const f=$('form',d);
   f.onsubmit=e=>{e.preventDefault();$$('[aria-invalid]',f).forEach(x=>x.removeAttribute('aria-invalid'));
     const bad=onSubmit(Object.fromEntries(new FormData(f)),f);
@@ -499,18 +582,51 @@ const dayOpts=()=>Array.from({length:31},(_,i)=>[i+1,i===30?'Last day (31st)':nt
 const ymOpts=(a,n)=>Array.from({length:n},(_,i)=>{const m=ymAdd(a,i);return[m,ymLong(m)]});
 const acts=(save,del)=>`<div class="acts">${del?`<button type="button" class="btn bare" data-del>${del}</button>`:''}<span class="gap"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn main">${save}</button></div>`;
 
-function itemDialog(id,mode){
+/* Changes one plan item, for the month on screen only or from that month on. */
+function changeItem(p,f,scope){
+  const e=p.kind!=='limit'&&S.entries.find(e=>e.plan===p.id&&e.ym===view);if(e)Object.assign(e,{name:f.name,amount:f.amount,from:f.from,to:f.to,goal:f.goal});
+  if(p.end===p.start){Object.assign(p,f);return}
+  if(scope==='only'){(S.over[view]??={})[p.id]=f;return}
+  if(S.over[view])delete S.over[view][p.id];
+  if(p.start>=view){Object.assign(p,f);return}
+  const nid=uid();S.plan.push({...p,...f,id:nid,start:view});p.end=ymAdd(view,-1);
+  S.entries.forEach(e=>{if(e.ym>=view){if(e.plan===p.id)e.plan=nid;if(e.limit===p.id)e.limit=nid}});
+  for(const m in S.over)if(m>=view&&S.over[m][p.id]){S.over[m][nid]=S.over[m][p.id];delete S.over[m][p.id]}
+}
+function salaryDialog(){
+  const l=items(view).filter(i=>i.kind==='in'&&i.salary),m=mName(view);
+  if(!l.length)return itemDialog(null,'',{kind:'in',name:'Salary',salary:true,day:31});
+  const every=l.some(i=>i.start!==i.end);
+  open(`<h2>Salary for ${ymLong(view)}</h2>
+   ${l.map((i,n)=>`<div class="two">${field(l.length>1?esc(i.name):'Amount in hand',amtIn('a'+n,i.amount,n?'':'autofocus'))}${field('Day',sel('d'+n,dayOpts(),i.day))}</div>`).join('')}
+   ${every?`<fieldset><legend>Change it for</legend><label class="radio"><input type="radio" name="scope" value="only" checked> Only ${ymLong(view)}</label><label class="radio"><input type="radio" name="scope" value="later"> ${m} and every month after</label></fieldset>`:''}
+   <div class="acts"><button type="button" class="btn bare" data-act="moneyin">Add a bonus or other money</button></div>
+   ${acts('Save changes')}`,
+  d=>{
+    const bad=l.findIndex((i,n)=>num(d['a'+n])<=0);if(bad>=0)return['a'+bad,'Enter an amount above zero.'];
+    change(()=>l.forEach((i,n)=>{const amount=num(d['a'+n]),day=+d['d'+n];if(amount===i.amount&&day===i.day&&d.scope!=='later')return;
+      changeItem(S.plan.find(p=>p.id===i.id),{name:i.name,amount,day,from:i.from,to:i.to,goal:i.goal},d.scope)}),`Salary for ${m} saved`);
+  },f=>f.elements.a0.select());
+}
+function balancesDialog(){
+  const now=run(S.entries).bal;
+  open(`<h2>In your banks now</h2><p class="quiet">Open your bank apps and type what each one shows. Your list and ticks stay the same.</p>
+   ${S.banks.map((b,n)=>field(esc(b.name),amtIn('b'+n,now[b.id],n?'':'autofocus'))).join('')}${acts('Save changes')}`,
+  d=>{change(()=>S.banks.forEach((b,n)=>{if(d['b'+n].trim())b.open+=num(d['b'+n])-now[b.id]}),()=>{const r=run(S.entries).bal;return`Saved. You have ${rs(S.banks.reduce((n,b)=>n+r[b.id],0))} in your banks.`})},
+  f=>f.elements.b0.select());
+}
+function itemDialog(id,mode,preset){
   const p=id&&S.plan.find(x=>x.id===id),it=p&&mode!=='plan'?items(view).find(x=>x.id===id):p;
   if(id&&!it)return;
-  const v=it||{kind:'pay',day:Math.min(28,+today().slice(8)),from:S.banks[0].id,to:S.banks[0].id};
+  const v=it||{kind:'pay',day:Math.min(28,+today().slice(8)),from:S.banks[0].id,to:S.banks[0].id,...preset};
   const single=p&&p.end===p.start,scoped=p&&mode!=='plan'&&!single,m=mName(view);
   open(`<h2>${p?'Edit '+esc(it.name):mode==='plan'?'Add to plan':'Add to the '+m+' list'}</h2>
    ${p?`<input type="hidden" name="kind" value="${p.kind}">`:field('What is it?',sel('kind',Object.entries(KINDS),v.kind))}
-   ${field('Name',txt('name',v.name,'autofocus placeholder="For example, electricity bill"'))}
+   ${field('Name',txt('name',v.name,'autofocus placeholder="Pick or type a name" '+sug('item')))}
    <div class="two">${field('Amount',amtIn('amount',v.amount))}${field('Day',sel('day',dayOpts(),v.day),'','data-for="in pay move keep"')}</div>
    ${field('From bank',sel('from',bankOpts(),v.from),'','data-for="pay move limit"')}
    ${field('To bank',sel('to',bankOpts(),v.to),'','data-for="in move"')}
-   <label class="radio" data-for="in"><input type="checkbox" name="salary" ${p?.salary?'checked':''}> This is my salary</label>
+   <label class="radio" data-for="in"><input type="checkbox" name="salary" ${(p||v).salary?'checked':''}> This is my salary</label>
    ${field('Which goal?',sel('goalKeep',goalOpts(),v.goal),'The money stays in your bank and counts toward this goal.','data-for="keep"')}
    ${field('Counts toward a goal',sel('goalPay',goalOpts('No goal'),v.goal),'Use this for SIPs, deposits and debts.','data-for="pay"')}
    ${field('Comes back from a goal',sel('goalIn',goalOpts('No'),v.goal),'Use this when an RD or FD matures.','data-for="in"')}
@@ -526,17 +642,9 @@ function itemDialog(id,mode){
     let end=d.end==='one'?d.start:d.end||null;if(d.start&&end&&end<d.start)return['end','This ends before it starts.'];
     change(()=>{
       if(!p){S.plan.push({id:uid(),kind:k,salary:k==='in'&&!!d.salary,...f,start:d.start,end});return}
-      const fix=e=>Object.assign(e,{name:f.name,amount:f.amount,from:f.from,to:f.to,goal:f.goal});
       if(k==='in')p.salary=!!d.salary;
       if(d.start){Object.assign(p,f,{start:d.start,end});return}
-      const e=k!=='limit'&&S.entries.find(e=>e.plan===p.id&&e.ym===view);e&&fix(e);
-      if(single){Object.assign(p,f);return}
-      if(d.scope==='only'){(S.over[view]??={})[p.id]=f;return}
-      if(S.over[view])delete S.over[view][p.id];
-      if(p.start>=view){Object.assign(p,f);return}
-      const nid=uid();S.plan.push({...p,...f,id:nid,start:view});p.end=ymAdd(view,-1);
-      S.entries.forEach(e=>{if(e.ym>=view){if(e.plan===p.id)e.plan=nid;if(e.limit===p.id)e.limit=nid}});
-      for(const m in S.over)if(m>=view&&S.over[m][p.id]){S.over[m][nid]=S.over[m][p.id];delete S.over[m][p.id]}
+      changeItem(p,f,d.scope);
     },`${name} ${p?'saved':'added'}`);
   },f=>{
     const sync=()=>{const k=f.elements.kind.value;$$('[data-for]',f).forEach(x=>x.hidden=!x.dataset.for.split(' ').includes(k))};
@@ -558,7 +666,7 @@ function expenseDialog(id){
   const o=(v,n)=>`<option value="${v}"${v===cur?' selected':''}>${esc(n)}</option>`;
   open(`<h2>${e?'Edit expense':'Add expense'}</h2>
    ${field('Amount',amtIn('amount',e?.amount,'autofocus'))}
-   ${field('What was it for?',txt('name',e?.name,'placeholder="For example, Swiggy, auto, groceries"'))}
+   ${field('What was it for?',txt('name',e?.name,'placeholder="Pick or type" '+sug('spent')))}
    ${field('Count it in',`<select name="src">${lims.map(l=>o('l:'+l.id,l.name)).join('')}${o('x','Extra, outside my limits')}${pots.length?`<optgroup label="Pay with money you set aside">${pots.map(g=>o('g:'+g.id,g.name)).join('')}</optgroup>`:''}</select>`)}
    <div class="two">${field('Paid from',sel('from',bankOpts(),e?.from||lims[lims.length-1]?.from||S.banks[0].id))}${field('Date',`<input type="date" name="date" value="${def}" min="${min}">`)}</div>
    ${acts(e?'Save changes':'Add expense',e?'Delete':'')}`,
@@ -580,16 +688,16 @@ function blocked(id,what){const u=[...new Set(usedBy(id))];return u.length?`This
 function refuse(f,msg){let p=$('.err',f);if(!p){p=document.createElement('p');p.className='err';p.setAttribute('role','alert');$('.acts:last-of-type',f).before(p)}p.textContent=msg}
 function bankDialog(id){
   const b=id&&bank(id),now=b?run(S.entries).bal[id]:null;
-  open(`<h2>${b?'Edit '+esc(b.name):'Add bank'}</h2>${field('Bank name',txt('name',b?.name,'autofocus'))}
+  open(`<h2>${b?'Edit '+esc(b.name):'Add bank'}</h2>${field('Bank name',txt('name',b?.name,'autofocus placeholder="Pick or type a bank" '+sug('bank')))}
    ${field('Balance right now',amtIn('bal',b?now:''),b?'If your bank app shows a different balance, type that here.':'')}
-   ${field('What you use it for',txt('note',b?.note,'placeholder="For example, UPI and daily spending"'))}${acts(b?'Save changes':'Add bank',b&&S.banks.length>1?'Delete':'')}`,
+   ${field('What you use it for',txt('note',b?.note,'placeholder="Pick or type" '+sug('note')))}${acts(b?'Save changes':'Add bank',b&&S.banks.length>1?'Delete':'')}`,
   d=>{const name=d.name.trim();if(!name)return['name','Give the bank a name.'];
     change(()=>{if(b){b.name=name;b.note=d.note.trim();b.open+=num(d.bal)-now}else S.banks.push({id:uid(),name,note:d.note.trim(),open:num(d.bal)})},`${name} ${b?'saved':'added'}`)},
   f=>{const del=$('[data-del]',f);if(del)del.onclick=()=>{const m=blocked(id,'bank');if(m)return refuse(f,m);change(()=>{S.banks=S.banks.filter(x=>x!==b)},`${b.name} deleted`);dlg().close()}});
 }
 function goalDialog(id){
   const g=id&&goal(id),now=g?run(S.entries).g[id]:0,lab=t=>t==='debt'?['Total to pay','Paid so far']:['Target','Saved so far'];
-  open(`<h2>${g?'Edit '+esc(g.name):'Add goal'}</h2>${field('Name',txt('name',g?.name,'autofocus placeholder="For example, emergency fund"'))}
+  open(`<h2>${g?'Edit '+esc(g.name):'Add goal'}</h2>${field('Name',txt('name',g?.name,'autofocus placeholder="Pick or type a goal" '+sug('goal')))}
    ${field('Type',sel('type',Object.entries(GTYPES),g?.type||'save'),'Savings and investments count in the bar at the top.')}
    <div class="two">${field(lab(g?.type)[0],amtIn('target',g?.target||''),'','data-a')}${field(lab(g?.type)[1],amtIn('now',g?now:''),'','data-b')}</div>
    ${g?'':'<p class="quiet">After this, use "Add to list" to save a little toward it every month.</p>'}${acts(g?'Save changes':'Add goal',g?'Delete':'')}`,
@@ -629,15 +737,15 @@ async function loadFile(file){
 
 /* ---------- first page ---------- */
 const guess=[['Rent','',5,'tick'],['Home loan EMI','',5,'tick'],['Electricity and phone','',10,'tick'],['Food and daily spending','',1,'limit']];
-const rowBank=(n='',note='')=>`<div class="srow b" data-id="${uid()}">${field('Bank name',txt('bn',n))}${field('What you use it for',txt('bt',note))}${field('Balance now',amtIn('bb',''))}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this bank">${I.bin}</button></div>`;
-const rowExp=(n='',a='',d=5,t='tick')=>`<div class="srow e">${field('Name',txt('en',n))}${field('Amount',amtIn('ea',a))}${field('Type',sel('et',[['tick','Bill to tick'],['limit','Spending limit']],t))}${field('Day',sel('ed',dayOpts().map(([a])=>[a,a]),d))}${field('From bank','<select name="ef" data-banks></select>')}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this row">${I.bin}</button></div>`;
-const rowGoal=(n='',t='save')=>`<div class="srow g">${field('Name',txt('gn',n))}${field('Type',sel('gt',Object.entries(GTYPES),t))}${field('Target',amtIn('gg',''))}${field('Every month',amtIn('ga',''))}${field('Bank','<select name="gf" data-banks></select>')}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this goal">${I.bin}</button></div>`;
+const rowBank=(n='',note='')=>`<div class="srow b" data-id="${uid()}">${field('Bank name',txt('bn',n,'placeholder="Pick or type a bank" '+sug('bank')))}${field('What you use it for',txt('bt',note,sug('note')))}${field('Balance now',amtIn('bb',''))}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this bank">${I.bin}</button></div>`;
+const rowExp=(n='',a='',d=5,t='tick')=>`<div class="srow e">${field('Name',txt('en',n,'placeholder="Pick or type" '+sug('exp')))}${field('Amount',amtIn('ea',a))}${field('Type',sel('et',[['tick','Bill to tick'],['limit','Spending limit']],t))}${field('Day',sel('ed',dayOpts().map(([a])=>[a,a]),d))}${field('From bank','<select name="ef" data-banks></select>')}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this row">${I.bin}</button></div>`;
+const rowGoal=(n='',t='save')=>`<div class="srow g">${field('Name',txt('gn',n,'placeholder="Pick or type" '+sug('goal')))}${field('Type',sel('gt',Object.entries(GTYPES),t))}${field('Target',amtIn('gg',''))}${field('Every month',amtIn('ga',''))}${field('Bank','<select name="gf" data-banks></select>')}<button type="button" class="icon" data-act="rmrow" aria-label="Remove this goal">${I.bin}</button></div>`;
 const ADD={bank:()=>rowBank(),exp:()=>rowExp(),goal:()=>rowGoal()};
 function setupView(){
   const n=nowYm(),d=+today().slice(8);
   return`<header class="cover"><div class="wrap"><h1>Start your khata</h1><p>Fill in your salary, banks and monthly bills once. After that you only tick things off, and the page does the adding.</p><button class="btn" data-act="upload">Load a backup instead</button></div></header>
   <main class="wrap"><form id="setup" novalidate class="stack" style="margin-top:16px">
-  <section class="page sheet"><h2>Your salary</h2><div class="two">${field('Name of this khata',txt('title','My khata'))}${field('First month',sel('start',[ymAdd(n,-1),n,ymAdd(n,1)].map(m=>[m,ymLong(m)]),d>20?ymAdd(n,1):n))}${field('In hand every month',amtIn('salary',''))}${field('Salary day',sel('day',dayOpts(),31))}</div></section>
+  <section class="page sheet"><h2>Your salary</h2><div class="two">${field('Name of this khata',txt('title','My khata',sug('title')))}${field('First month',sel('start',[ymAdd(n,-1),n,ymAdd(n,1)].map(m=>[m,ymLong(m)]),d>20?ymAdd(n,1):n))}${field('In hand every month',amtIn('salary',''))}${field('Salary day',sel('day',dayOpts(),31))}</div></section>
   <section class="page sheet"><h2>Your banks</h2><p class="quiet">Leave a row blank if you don't need it.</p><div class="rows" id="r-bank">${rowBank('','Salary comes here')}${rowBank('','UPI and daily spending')}${rowBank('','Savings')}</div><div class="acts"><button type="button" class="btn" data-act="addrow" data-t="bank">Add bank</button></div>${field('Salary comes into','<select name="sbank" data-banks></select>')}</section>
   <section class="page sheet"><h2>What you pay every month</h2><p class="quiet">Rows without an amount are skipped. Use a spending limit for things you pay many times, such as food.</p><div class="rows" id="r-exp">${guess.map(g=>rowExp(...g)).join('')}</div><div class="acts"><button type="button" class="btn" data-act="addrow" data-t="exp">Add another</button></div></section>
   <section class="page sheet"><h2>What you save or clear</h2><p class="quiet">SIPs, an emergency fund, a trip, or a debt.</p><div class="rows" id="r-goal">${rowGoal('Emergency fund','save')}${rowGoal('SIP investments','invest')}</div><div class="acts"><button type="button" class="btn" data-act="addrow" data-t="goal">Add another</button></div></section>
@@ -678,10 +786,10 @@ const act={
   close:()=>dlg().close(),
   tab:d=>{tab=d.id;render();scrollTo(0,0)},
   month:d=>{const m=ymAdd(view,+d.n);if(m>=S.start){view=m;pick=null;tab='month';render()}},
-  tick:d=>tick(d.id),item:d=>itemDialog(d.id,d.mode),expense:d=>expenseDialog(d.id),bank:d=>bankDialog(d.id),goal:d=>goalDialog(d.id),
+  tick:d=>tick(d.id),item:d=>itemDialog(d.id,d.mode),expense:d=>expenseDialog(d.id),bank:d=>bankDialog(d.id),salary:salaryDialog,balances:balancesDialog,moneyin:()=>itemDialog(null,'',{kind:'in'}),goal:d=>goalDialog(d.id),
   orphan:()=>toast('This was ticked before its item was removed. Use the cross to remove it.'),
   rmentry:d=>rmEntry(d.id),pick:d=>{pick=d.id;render()},
-  rename:()=>open(`<h2>Name of this khata</h2>${field('Name',txt('t',S.title,'autofocus'))}${acts('Save changes')}`,d=>{if(!d.t.trim())return['t','Type a name.'];change(()=>S.title=d.t.trim(),'Name saved')}),
+  rename:()=>open(`<h2>Name of this khata</h2>${field('Name',txt('t',S.title,'autofocus '+sug('title')))}${acts('Save changes')}`,d=>{if(!d.t.trim())return['t','Type a name.'];change(()=>S.title=d.t.trim(),'Name saved')}),
   undo:()=>{if(undo){S=clean(JSON.parse(undo));undo=null;if(S&&view<S.start)view=S.start;save();render();toast('Undone')}},
   download,upload:()=>$('#file').click(),
   restore:d=>{const c=copies()[+d.i],x=c&&clean(JSON.parse(c.data));if(!x)return toast('This copy could not be read.');ask('Go back to this copy?','What you see now is kept as another copy.','Go back',()=>useData(x,'Earlier copy restored'))},
