@@ -40,7 +40,7 @@ To keep it on your phone's home screen:
 1. Go to **Backup → Download backup**. This saves one `.json` file with all your months.
 2. Open the app on the other device and choose **Load a backup**.
 
-A backup file holds your salary and balances, so keep it private. This repository ignores `.json` files so that one is not added by mistake.
+A backup file holds your salary and balances, so keep it private and never upload it to a public place.
 
 ## For developers
 
