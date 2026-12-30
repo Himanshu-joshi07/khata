@@ -1,0 +1,4 @@
+# Private money data. This repo is public.
+*.json
+do-not-upload/
+.DS_Store
