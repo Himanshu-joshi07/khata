@@ -12,6 +12,8 @@ There is nothing to install and no account to create.
 - **Bank balances:** shows what is in each bank now and what will be left at month end.
 - **Low balance warning:** tells you if a bank will run short, on which day and because of which payment.
 - **Spending limits:** set a limit for things like food or petrol and see how much is left.
+- **Credit cards:** add what you spend on each card, see the total bill next to the bank that pays it, and get a warning near your own monthly limit or when the bank can't cover the bills.
+- **Skip or remove:** skip a bill or your SIPs for one month, bring them back, or delete them from a month onwards.
 - **Goals:** track an emergency fund, investments, a trip or a debt you want to clear.
 - **Quick entry:** pick from a list of Indian banks and common bill names, or type your own.
 - **Easy changes:** edit your salary for one month only, or for every month after.
@@ -58,6 +60,7 @@ If you change the code:
 
 - Data is saved in `localStorage` under `khata.v1`, with daily copies under `khata.copies`. Keep these names and the backup format the same so that nobody loses data.
 - `clean()` checks every backup that is loaded. Add any new field there, with a default for older files.
+- A credit card is an entry in `banks` with `card: true`. What is owed is its balance below zero, and paying the bill is a `move` from a bank to the card.
 - Balances are worked out by `run()` from the opening amounts and ticked entries. They are not stored separately.
 
 ## Credits
